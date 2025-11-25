@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CryptoGuru - AI-Enhanced Binance Trading Bot</title>
+<style>
+/* General Body */
+body {
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  background: #0a0a0a;
+  color: #f0f0f0;
+  margin: 0;
+  padding: 20px;
+  text-align: center;
+}
+
+/* Headings */
+h1 {
+  font-size: 2em;
+  color: #00ffea;
+  text-shadow: 0 0 20px #00ffea, 0 0 30px #00ffea;
+  margin-bottom: 5px;
+}
+h2 {
+  font-size: 1.4em;
+  color: #00ffea;
+  text-shadow: 0 0 10px #00ffea;
+  margin-top: 25px;
+  margin-bottom: 10px;
+}
+
+/* Subheading */
+p {
+  font-size: 1em;
+  color: #0ff;
+  text-shadow: 0 0 5px #00ffea;
+  margin-bottom: 15px;
+}
+
+/* Buttons */
+button {
+  padding: 12px 25px;
+  margin: 5px;
+  cursor: pointer;
+  background: #111;
+  color: #00ffea;
+  border: 2px solid #00ffea;
+  border-radius: 8px;
+  font-weight: bold;
+  font-size: 1em;
+  transition: all 0.3s ease;
+  text-shadow: 0 0 5px #00ffea;
+}
+button:hover {
+  background: #00ffea;
+  color: #111;
+  box-shadow: 0 0 15px #00ffea, 0 0 30px #00ffea;
+}
+
+/* Log box */
+#log {
+  background: #111;
+  padding: 15px;
+  height: 250px;
+  overflow-y: scroll;
+  border-radius: 12px;
+  border: 2px solid #00ffea;
+  font-size: 0.9em;
+  text-align: left;
+  box-shadow: 0 0 10px #00ffea inset;
+}
+
+/* Balance, Positions & Signals */
+#balance, #positions, #signals {
+  margin-top: 30px;
+  padding: 20px;
+  background: #111;
+  border-radius: 12px;
+  border: 2px solid #00ffea;
+  overflow-x: auto;
+  box-shadow: 0 0 15px #00ffea inset;
+}
+
+/* Tables */
+table {
+  border-collapse: collapse;
+  width: 100%;
+  min-width: 500px;
+}
+th, td {
+  border: 1px solid #00ffea;
+  padding: 10px;
+  text-align: center;
+  transition: all 0.3s ease;
+}
+th {
+  background: #111;
+  color: #00ffea;
+  text-shadow: 0 0 5px #00ffea;
+}
+td {
+  color: #f0f0f0;
+}
+tr:hover td {
+  background: #001f1f;
+  color: #00ffea;
+  text-shadow: 0 0 5px #00ffea;
+}
+
+/* Footer */
+footer {
+  margin-top: 50px;
+  padding: 15px;
+  color: #00ffea;
+  font-size: 0.9em;
+  text-shadow: 0 0 5px #00ffea;
+  border-top: 2px solid #00ffea;
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+  body { padding: 10px; font-size: 0.9em; }
+  h1 { font-size: 1.6em; }
+  h2 { font-size: 1.2em; }
+  button { padding: 10px 20px; font-size: 0.9em; }
+  #log { height: 200px; font-size: 0.85em; }
+}
+
+@media (max-width: 480px) {
+  h1 { font-size: 1.3em; }
+  h2 { font-size: 1em; }
+  button { padding: 8px 15px; font-size: 0.85em; margin-bottom: 10px; }
+  #log { height: 150px; font-size: 0.8em; }
+}
+</style>
+</head>
+<body>
+<h1>CryptoGuru</h1>
+<p>AI-Enhanced Binance Crypto Trading Bot</p>
+
+<button onclick="startBot()">🟢 Start Bot</button>
+<button onclick="stopBot()">🔴 Stop Bot</button>
+
+<div id="balance">
+<h2>Balance</h2>
+<p id="usdBalance">USDT: 10000</p>
+</div>
+
+<div id="positions">
+<h2>Open Positions</h2>
+<table id="positionsTable">
+<tr><th>Coin</th><th>Side</th><th>Qty</th><th>Entry Price</th><th>Current Price</th><th>P&L</th><th>Confidence</th></tr>
+</table>
+</div>
+
+<div id="signals">
+<h2>Signals</h2>
+<table id="signalsTable">
+<tr><th>Coin</th><th>Signal</th><th>Confidence</th></tr>
+</table>
+</div>
+
+<h2>Logs</h2>
+<div id="log"></div>
+
+<footer>Humayun Shariar Himu</footer>
+
+<script>
+// =================== Original Bot Logic ===================
+let botRunning = false;
+let balance = { USDT: 10000 };
+let positions = [];
+let coins = [];
+
+const log = msg => {
+  const logDiv = document.getElementById('log');
+  logDiv.innerHTML += msg + "<br>";
+  logDiv.scrollTop = logDiv.scrollHeight;
+};
+
+const updateBalanceUI = () => {
+  document.getElementById('usdBalance').innerText = `USDT: ${balance.USDT.toFixed(2)}`;
+};
+
+const updatePositionsUI = () => {
+  const table = document.getElementById('positionsTable');
+  table.innerHTML = `<tr><th>Coin</th><th>Side</th><th>Qty</th><th>Entry Price</th><th>Current Price</th><th>P&L</th><th>Confidence</th></tr>`;
+  positions.forEach(p => {
+    const pl = (p.side==='BUY'?(p.currentPrice-p.entryPrice):(p.entryPrice-p.currentPrice))*p.qty;
+    const row = `<tr>
+      <td>${p.symbol}</td>
+      <td>${p.side}</td>
+      <td>${p.qty.toFixed(4)}</td>
+      <td>${p.entryPrice.toFixed(2)}</td>
+      <td>${p.currentPrice.toFixed(2)}</td>
+      <td>${pl.toFixed(2)}</td>
+      <td>${(p.confidence*100).toFixed(1)}%</td>
+    </tr>`;
+    table.innerHTML += row;
+  });
+};
+
+const updateSignalsUI = signalList => {
+  const table = document.getElementById('signalsTable');
+  table.innerHTML = `<tr><th>Coin</th><th>Signal</th><th>Confidence</th></tr>`;
+  signalList.forEach(s=>{
+    const row = `<tr>
+      <td>${s.symbol}</td>
+      <td>${s.side}</td>
+      <td>${(s.confidence*100).toFixed(1)}%</td>
+    </tr>`;
+    table.innerHTML += row;
+  });
+};
+
+const fetchTopCoins = async () => {
+  try {
+    const res = await fetch('https://api.binance.com/api/v3/ticker/24hr');
+    const data = await res.json();
+    const coinsSorted = data.filter(d => d.symbol.endsWith('USDT'))
+                            .sort((a,b)=>parseFloat(b.quoteVolume)-parseFloat(a.quoteVolume));
+    coins = coinsSorted.slice(0,10).map(c=>c.symbol);
+    log(`Top 10 coins: ${coins.join(', ')}`);
+  } catch(e) { log('Error fetching top coins: '+e); }
+};
+
+const fetchKlines = async (symbol, interval='1m', limit=50) => {
+  try {
+    const res = await fetch(`https://api.binance.com/api/v3/klines?symbol=${symbol}&interval=${interval}&limit=${limit}`);
+    const data = await res.json();
+    return data.map(k => parseFloat(k[4]));
+  } catch(e) { log('Error fetching klines: '+e); return []; }
+};
+
+const movingAverage = prices => prices.reduce((a,b)=>a+b,0)/prices.length;
+const volatility = prices => {
+  const avg = movingAverage(prices);
+  return Math.sqrt(prices.reduce((sum,p)=>sum+Math.pow(p-avg,2),0)/prices.length);
+};
+const momentumScore = (prices) => prices[prices.length-1] - movingAverage(prices.slice(-10));
+
+const calculateConfidence = (momentum, maDiff, vol) => {
+  let conf = 0.5 + momentum*0.1 + maDiff*0.1 - vol*0.05;
+  return Math.min(Math.max(conf,0),1);
+};
+
+const tradeLogic = async () => {
+  let signalsList = [];
+  for(const coin of coins) {
+    const closePrices = await fetchKlines(coin, '1m', 20);
+    if(closePrices.length<10) continue;
+    const ma5 = movingAverage(closePrices.slice(-5));
+    const ma10 = movingAverage(closePrices.slice(-10));
+    const momentum = momentumScore(closePrices);
+    const vol = volatility(closePrices);
+    const maDiff = ma5 - ma10;
+    const currentPrice = closePrices[closePrices.length-1];
+
+    let signalSide = null;
+    let confidence = calculateConfidence(momentum, maDiff, vol);
+
+    if(momentum>0 && ma5>ma10 && confidence>0.6) signalSide = 'BUY';
+    const position = positions.find(p=>p.symbol===coin);
+    if(position){
+      const plPct = (currentPrice-position.entryPrice)/position.entryPrice;
+      if(plPct>0.015 || plPct<-0.01) signalSide='SELL';
+    }
+
+    signalsList.push({symbol:coin, side:signalSide||'HOLD', confidence});
+
+    if(signalSide==='BUY' && !position){
+      const tradeAmount = balance.USDT * 0.02; 
+      if(balance.USDT>=tradeAmount){
+        const qty = tradeAmount/currentPrice;
+        positions.push({ symbol: coin, side:'BUY', qty, entryPrice: currentPrice, currentPrice, confidence });
+        balance.USDT -= tradeAmount;
+        log(`BUY ${coin} qty ${qty.toFixed(4)} @ ${currentPrice} | Conf: ${(confidence*100).toFixed(1)}%`);
+      }
+    }
+
+    if(signalSide==='SELL' && position){
+      const pl = (currentPrice-position.entryPrice)*position.qty;
+      balance.USDT += currentPrice*position.qty;
+      log(`SELL ${coin} qty ${position.qty.toFixed(4)} @ ${currentPrice} | P&L: ${pl.toFixed(2)} | Conf: ${(position.confidence*100).toFixed(1)}%`);
+      positions = positions.filter(p=>p.symbol!==coin);
+    }
+
+    if(position) position.currentPrice = currentPrice;
+  }
+  updateBalanceUI();
+  updatePositionsUI();
+  updateSignalsUI(signalsList);
+};
+
+let botInterval;
+const startBot = async () => {
+  if(botRunning) return;
+  botRunning = true;
+  await fetchTopCoins();
+  log('Bot started...');
+  botInterval = setInterval(tradeLogic, 60*1000);
+};
+
+const stopBot = () => {
+  if(!botRunning) return;
+  clearInterval(botInterval);
+  botRunning = false;
+  log('Bot stopped.');
+};
+</script>
+</body>
+</html>
